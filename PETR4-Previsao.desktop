@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=PETR4 Previsão
+Comment=Aplicação de Previsão de Preços PETR4 - Tech Challenge FIAP
+Exec=bash -c "cd $(dirname %k) && ./iniciar.sh; exec bash"
+Icon=utilities-terminal
+Terminal=true
+Type=Application
+Categories=Development;Finance;
+StartupNotify=true
