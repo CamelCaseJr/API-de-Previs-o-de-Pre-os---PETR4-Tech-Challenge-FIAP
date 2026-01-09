@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Previsão de Preços PETR4</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+</head>
+<body>
+    <!-- Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">📈</span>
+                <span class="logo-text">StockAI</span>
+            </div>
+        </div>
+        <ul class="nav-menu">
+            <li class="nav-item active" data-section="dashboard">
+                <span class="nav-icon">🏠</span>
+                <span>Dashboard</span>
+            </li>
+            <li class="nav-item" data-section="predict">
+                <span class="nav-icon">🔮</span>
+                <span>Previsão</span>
+            </li>
+            <li class="nav-item" data-section="indicators">
+                <span class="nav-icon">📊</span>
+                <span>Indicadores</span>
+            </li>
+            <li class="nav-item" data-section="about">
+                <span class="nav-icon">ℹ️</span>
+                <span>Sobre o Modelo</span>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <div class="api-status" id="apiStatus">
+                <span class="status-dot"></span>
+                <span>Verificando API...</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <button class="menu-toggle" id="menuToggle">☰</button>
+                <h1 class="page-title" id="pageTitle">Dashboard</h1>
+            </div>
+            <div class="header-right">
+                <div class="ticker-badge">
+                    <span class="ticker-icon">🛢️</span>
+                    <span>PETR4</span>
+                </div>
+                <div class="datetime" id="datetime"></div>
+            </div>
+        </header>
+
+        <!-- Dashboard Section -->
+        <section id="dashboard" class="section active">
+            <div class="cards-grid">
+                <!-- Card Último Preço -->
+                <div class="card card-price">
+                    <div class="card-header">
+                        <span class="card-icon">💰</span>
+                        <span class="card-title">Último Preço</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="price-value" id="lastPrice">--</div>
+                        <div class="price-label">Preço de Fechamento</div>
+                    </div>
+                </div>
+
+                <!-- Card Previsão -->
+                <div class="card card-prediction">
+                    <div class="card-header">
+                        <span class="card-icon">🎯</span>
+                        <span class="card-title">Previsão Amanhã</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="price-value" id="predictedPrice">--</div>
+                        <div class="variation" id="variation">--</div>
+                    </div>
+                </div>
+
+                <!-- Card RSI -->
+                <div class="card card-rsi">
+                    <div class="card-header">
+                        <span class="card-icon">📉</span>
+                        <span class="card-title">RSI (14)</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="indicator-value" id="rsiValue">--</div>
+                        <div class="indicator-bar">
+                            <div class="indicator-fill" id="rsiFill"></div>
+                            <div class="indicator-marker" id="rsiMarker"></div>
+                        </div>
+                        <div class="indicator-labels">
+                            <span>Sobrevendido</span>
+                            <span>Neutro</span>
+                            <span>Sobrecomprado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card MACD -->
+                <div class="card card-macd">
+                    <div class="card-header">
+                        <span class="card-icon">📊</span>
+                        <span class="card-title">MACD Histogram</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="indicator-value" id="macdValue">--</div>
+                        <div class="macd-signal" id="macdSignal">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Section -->
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h3>Previsão para os Próximos Dias</h3>
+                    <div class="chart-controls">
+                        <button class="btn-days active" data-days="5">5 dias</button>
+                        <button class="btn-days" data-days="10">10 dias</button>
+                        <button class="btn-days" data-days="15">15 dias</button>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="predictionChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Confidence Card -->
+            <div class="confidence-card">
+                <div class="confidence-header">
+                    <span class="confidence-icon">🎲</span>
+                    <h3>Nível de Confiança</h3>
+                </div>
+                <div class="confidence-body">
+                    <div class="confidence-level" id="confidenceLevel">--</div>
+                    <p class="confidence-note">
+                        ⚠️ <strong>Aviso:</strong> Previsões de mercado são estimativas baseadas em dados históricos. 
+                        Não constituem recomendação de investimento.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Predict Section -->
+        <section id="predict" class="section">
+            <div class="predict-container">
+                <div class="predict-form-card">
+                    <h2>🔮 Fazer Nova Previsão</h2>
+                    <p class="form-description">
+                        Cole os preços históricos de fechamento (mínimo 80 dias) para obter uma previsão.
+                        Cada valor deve estar em uma linha ou separado por vírgula.
+                    </p>
+                    
+                    <div class="form-group">
+                        <label for="pricesInput">Preços de Fechamento</label>
+                        <textarea id="pricesInput" placeholder="Ex: 35.50&#10;36.20&#10;35.80&#10;37.10&#10;..."></textarea>
+                        <div class="input-hint">
+                            <span id="priceCount">0</span> preços inseridos (mínimo: 80)
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="tickerInput">Ticker (opcional)</label>
+                            <input type="text" id="tickerInput" value="PETR4" placeholder="Ex: PETR4">
+                        </div>
+                        <div class="form-group">
+                            <label for="daysInput">Dias para Prever</label>
+                            <select id="daysInput">
+                                <option value="1">1 dia</option>
+                                <option value="5" selected>5 dias</option>
+                                <option value="10">10 dias</option>
+                                <option value="15">15 dias</option>
+                                <option value="30">30 dias</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="btn btn-secondary" id="loadSampleBtn">
+                            📥 Carregar Dados de Exemplo
+                        </button>
+                        <button class="btn btn-primary" id="predictBtn">
+                            🚀 Fazer Previsão
+                        </button>
+                    </div>
+                </div>
+
+                <div class="predict-results" id="predictResults" style="display: none;">
+                    <h3>📈 Resultados da Previsão</h3>
+                    <div class="results-grid" id="resultsGrid"></div>
+                    <div class="results-chart">
+                        <canvas id="customPredictionChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Indicators Section -->
+        <section id="indicators" class="section">
+            <div class="indicators-container">
+                <div class="indicator-card-large">
+                    <h2>📊 Indicadores Técnicos</h2>
+                    <p>Análise técnica baseada nos dados mais recentes do ativo.</p>
+                    
+                    <div class="indicators-grid">
+                        <div class="indicator-item">
+                            <div class="indicator-icon">📈</div>
+                            <div class="indicator-info">
+                                <span class="indicator-name">RSI (14 períodos)</span>
+                                <span class="indicator-desc">Índice de Força Relativa</span>
+                            </div>
+                            <div class="indicator-data" id="indRsi">--</div>
+                        </div>
+                        
+                        <div class="indicator-item">
+                            <div class="indicator-icon">📉</div>
+                            <div class="indicator-info">
+                                <span class="indicator-name">MACD Histogram</span>
+                                <span class="indicator-desc">Convergência/Divergência</span>
+                            </div>
+                            <div class="indicator-data" id="indMacd">--</div>
+                        </div>
+                        
+                        <div class="indicator-item">
+                            <div class="indicator-icon">📊</div>
+                            <div class="indicator-info">
+                                <span class="indicator-name">Retorno Último Dia</span>
+                                <span class="indicator-desc">Variação percentual</span>
+                            </div>
+                            <div class="indicator-data" id="indReturn">--</div>
+                        </div>
+                        
+                        <div class="indicator-item">
+                            <div class="indicator-icon">📋</div>
+                            <div class="indicator-info">
+                                <span class="indicator-name">Média Retornos (5d)</span>
+                                <span class="indicator-desc">Tendência de curto prazo</span>
+                            </div>
+                            <div class="indicator-data" id="indAvgReturn">--</div>
+                        </div>
+                    </div>
+
+                    <div class="indicator-explanation">
+                        <h4>📚 Como interpretar:</h4>
+                        <ul>
+                            <li><strong>RSI &lt; 30:</strong> Ativo pode estar sobrevendido (possível alta)</li>
+                            <li><strong>RSI &gt; 70:</strong> Ativo pode estar sobrecomprado (possível queda)</li>
+                            <li><strong>MACD &gt; 0:</strong> Momentum de alta</li>
+                            <li><strong>MACD &lt; 0:</strong> Momentum de baixa</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- About Section -->
+        <section id="about" class="section">
+            <div class="about-container">
+                <div class="about-card">
+                    <h2>🤖 Sobre o Modelo de IA</h2>
+                    
+                    <div class="model-info" id="modelInfo">
+                        <div class="info-loading">Carregando informações do modelo...</div>
+                    </div>
+
+                    <div class="tech-stack">
+                        <h3>🛠️ Stack Tecnológico</h3>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Python</span>
+                            <span class="tech-badge">TensorFlow</span>
+                            <span class="tech-badge">Keras</span>
+                            <span class="tech-badge">FastAPI</span>
+                            <span class="tech-badge">LSTM</span>
+                            <span class="tech-badge">Scikit-learn</span>
+                        </div>
+                    </div>
+
+                    <div class="api-endpoints">
+                        <h3>🔗 Endpoints da API</h3>
+                        <table class="endpoints-table">
+                            <thead>
+                                <tr>
+                                    <th>Método</th>
+                                    <th>Endpoint</th>
+                                    <th>Descrição</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><span class="method get">GET</span></td>
+                                    <td>/health</td>
+                                    <td>Status da API</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="method get">GET</span></td>
+                                    <td>/model/info</td>
+                                    <td>Informações do modelo</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="method post">POST</span></td>
+                                    <td>/predict</td>
+                                    <td>Previsão simples</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="method post">POST</span></td>
+                                    <td>/predict/multiple</td>
+                                    <td>Previsão múltiplos dias</td>
+                                </tr>
+                                <tr>
+                                    <td><span class="method post">POST</span></td>
+                                    <td>/indicators</td>
+                                    <td>Indicadores técnicos</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <p>Processando previsão...</p>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span class="toast-icon"></span>
+        <span class="toast-message"></span>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

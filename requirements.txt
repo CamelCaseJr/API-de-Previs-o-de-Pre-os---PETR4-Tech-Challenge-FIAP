@@ -1,0 +1,20 @@
+# API RESTful
+fastapi
+uvicorn[standard]
+pydantic
+
+# Data Science
+numpy<2.0
+pandas
+joblib
+scikit-learn
+
+# Deep Learning
+tensorflow
+
+# Monitoramento
+psutil
+
+# Dados financeiros (para testes)
+yfinance
+requests
