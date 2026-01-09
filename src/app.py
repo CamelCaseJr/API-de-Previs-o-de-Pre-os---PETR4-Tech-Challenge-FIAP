@@ -20,6 +20,7 @@ import time
 import threading
 import psutil
 import os
+import yfinance as yf
 from tensorflow.keras.models import load_model
 
 # --- CONFIGURAÇÃO DOS CAMINHOS ---
@@ -550,6 +551,220 @@ def prometheus_metrics():
         lines.append(f'api_endpoint_response_time_ms{{endpoint="{endpoint}"}} {stats["avg_response_time_ms"]}')
     
     return "\n".join(lines)
+
+
+# ========================= ENDPOINTS DE DADOS EM TEMPO REAL =========================
+
+class StockDataResponse(BaseModel):
+    """Resposta com dados de ações em tempo real"""
+    ticker: str = Field(..., description="Código da ação")
+    company_name: str = Field(..., description="Nome da empresa")
+    current_price: float = Field(..., description="Preço atual")
+    currency: str = Field(..., description="Moeda")
+    historical_prices: list = Field(..., description="Lista de preços históricos de fechamento")
+    dates: list = Field(..., description="Lista de datas correspondentes")
+    period_days: int = Field(..., description="Número de dias do período")
+    data_source: str = Field(..., description="Fonte dos dados")
+    last_update: str = Field(..., description="Data/hora da última atualização")
+
+
+@app.get("/stock/prices/{ticker}", response_model=StockDataResponse, tags=["Dados de Mercado"])
+def get_stock_prices(
+    ticker: str,
+    days: int = Query(default=100, ge=60, le=365, description="Número de dias de histórico (mínimo 60)")
+):
+    """
+    Busca dados em tempo real de uma ação na Yahoo Finance.
+    
+    - **ticker**: Código da ação (ex: PETR4.SA, VALE3.SA, ITUB4.SA)
+    - **days**: Quantidade de dias de histórico (60-365)
+    
+    Retorna preços históricos de fechamento e informações da ação.
+    """
+    try:
+        # Garantir que tickers brasileiros tenham .SA
+        if not ticker.endswith('.SA') and not '.' in ticker:
+            ticker = f"{ticker}.SA"
+        
+        # Buscar dados do Yahoo Finance
+        stock = yf.Ticker(ticker)
+        
+        # Buscar histórico
+        hist = stock.history(period=f"{days}d")
+        
+        if hist.empty:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Não foram encontrados dados para o ticker '{ticker}'. Verifique se o código está correto."
+            )
+        
+        # Extrair informações da ação
+        info = stock.info
+        company_name = info.get('longName', info.get('shortName', ticker))
+        currency = info.get('currency', 'BRL')
+        current_price = info.get('currentPrice', info.get('regularMarketPrice', hist['Close'].iloc[-1]))
+        
+        # Preparar dados históricos
+        historical_prices = hist['Close'].round(2).tolist()
+        dates = [d.strftime('%Y-%m-%d') for d in hist.index]
+        
+        return StockDataResponse(
+            ticker=ticker,
+            company_name=company_name,
+            current_price=round(float(current_price), 2),
+            currency=currency,
+            historical_prices=historical_prices,
+            dates=dates,
+            period_days=len(historical_prices),
+            data_source="Yahoo Finance",
+            last_update=datetime.now().isoformat()
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao buscar dados da ação: {str(e)}"
+        )
+
+
+@app.get("/stock/predict/{ticker}", tags=["Dados de Mercado"])
+def predict_from_ticker(
+    ticker: str,
+    days_history: int = Query(default=100, ge=60, le=365, description="Dias de histórico para usar"),
+    days_forecast: int = Query(default=1, ge=1, le=30, description="Dias para prever")
+):
+    """
+    Busca dados em tempo real e faz previsão automática.
+    
+    - **ticker**: Código da ação (ex: PETR4.SA)
+    - **days_history**: Quantidade de dias de histórico para análise
+    - **days_forecast**: Quantos dias prever no futuro
+    
+    Este endpoint combina a busca de dados reais com a previsão do modelo.
+    """
+    try:
+        # Garantir sufixo brasileiro
+        if not ticker.endswith('.SA') and not '.' in ticker:
+            ticker = f"{ticker}.SA"
+        
+        # Buscar dados do Yahoo Finance
+        stock = yf.Ticker(ticker)
+        hist = stock.history(period=f"{days_history}d")
+        
+        if hist.empty or len(hist) < 60:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Dados insuficientes para '{ticker}'. São necessários pelo menos 60 dias de histórico."
+            )
+        
+        # Informações da ação
+        info = stock.info
+        company_name = info.get('longName', info.get('shortName', ticker))
+        
+        # Preparar preços para previsão
+        prices = hist['Close'].tolist()
+        
+        # Calcular indicadores
+        close_series = pd.Series(prices)
+        
+        # Retornos
+        returns = close_series.pct_change().fillna(0)
+        
+        # RSI
+        delta = close_series.diff()
+        gain = delta.where(delta > 0, 0).rolling(window=14).mean()
+        loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
+        rs = gain / loss
+        rsi = 100 - (100 / (1 + rs))
+        rsi = rsi.fillna(50)
+        
+        # MACD
+        ema12 = close_series.ewm(span=12, adjust=False).mean()
+        ema26 = close_series.ewm(span=26, adjust=False).mean()
+        macd_line = ema12 - ema26
+        signal_line = macd_line.ewm(span=9, adjust=False).mean()
+        macd_hist = macd_line - signal_line
+        macd_hist = macd_hist.fillna(0)
+        
+        # Preparar features (últimos 60 dias)
+        features = np.column_stack([
+            returns.values[-60:],
+            rsi.values[-60:],
+            macd_hist.values[-60:]
+        ])
+        
+        # Normalizar features
+        features_normalized = scaler_features.transform(features.reshape(-1, 3)).reshape(1, 60, 3)
+        
+        # Lista para armazenar previsões
+        predictions = []
+        current_input = features_normalized.copy()
+        last_known_price = prices[-1]
+        predicted_prices = [last_known_price]
+        
+        # Fazer previsões
+        prediction_start = time.time()
+        for day in range(days_forecast):
+            pred = model.predict(current_input, verbose=0)
+            predicted_return = scaler_target.inverse_transform(pred)[0][0]
+            predictions.append(float(predicted_return))
+            
+            # Calcular preço previsto
+            next_price = predicted_prices[-1] * (1 + predicted_return)
+            predicted_prices.append(float(next_price))
+            
+            # Atualizar input para próxima previsão
+            if day < days_forecast - 1:
+                new_features = np.array([[predicted_return, rsi.values[-1], macd_hist.values[-1]]])
+                new_features_norm = scaler_features.transform(new_features)
+                current_input = np.concatenate([current_input[:, 1:, :], new_features_norm.reshape(1, 1, 3)], axis=1)
+        
+        prediction_time = (time.time() - prediction_start) * 1000
+        metrics.add_prediction_time(prediction_time)
+        
+        # Preparar resposta
+        return {
+            "ticker": ticker,
+            "company_name": company_name,
+            "data_source": "Yahoo Finance (tempo real)",
+            "last_update": datetime.now().isoformat(),
+            "current_price": round(float(last_known_price), 2),
+            "historical_data": {
+                "days_used": len(prices),
+                "min_price": round(float(min(prices)), 2),
+                "max_price": round(float(max(prices)), 2),
+                "avg_price": round(float(np.mean(prices)), 2),
+                "last_prices": [round(p, 2) for p in prices[-10:]]
+            },
+            "predictions": {
+                "days_forecast": days_forecast,
+                "predicted_returns": [round(r * 100, 4) for r in predictions],
+                "predicted_prices": [round(p, 2) for p in predicted_prices[1:]],
+                "final_predicted_price": round(float(predicted_prices[-1]), 2),
+                "total_return_percent": round((predicted_prices[-1] / last_known_price - 1) * 100, 2)
+            },
+            "indicators": {
+                "last_rsi": round(float(rsi.values[-1]), 2),
+                "last_macd_hist": round(float(macd_hist.values[-1]), 4),
+                "trend": "alta" if predictions[-1] > 0 else "baixa"
+            },
+            "model_info": {
+                "prediction_time_ms": round(prediction_time, 2),
+                "model_type": "LSTM Bidirectional",
+                "features_used": ["Return", "RSI_14", "MACD_Hist"]
+            }
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        metrics.add_error()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Erro ao processar previsão: {str(e)}"
+        )
 
 
 @app.get("/monitoring/dashboard", response_class=HTMLResponse, tags=["Monitoramento"])

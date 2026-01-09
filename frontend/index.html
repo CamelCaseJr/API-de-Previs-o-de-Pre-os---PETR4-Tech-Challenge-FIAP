@@ -158,42 +158,72 @@
                 <div class="predict-form-card">
                     <h2>🔮 Fazer Nova Previsão</h2>
                     <p class="form-description">
-                        Cole os preços históricos de fechamento (mínimo 80 dias) para obter uma previsão.
-                        Cada valor deve estar em uma linha ou separado por vírgula.
+                        Busque dados em tempo real da bolsa ou cole preços históricos manualmente.
                     </p>
                     
-                    <div class="form-group">
-                        <label for="pricesInput">Preços de Fechamento</label>
-                        <textarea id="pricesInput" placeholder="Ex: 35.50&#10;36.20&#10;35.80&#10;37.10&#10;..."></textarea>
-                        <div class="input-hint">
-                            <span id="priceCount">0</span> preços inseridos (mínimo: 80)
+                    <!-- Real-time Data Section -->
+                    <div class="realtime-section">
+                        <h3>📡 Dados em Tempo Real</h3>
+                        <p class="section-hint">Busque automaticamente os preços mais recentes diretamente da bolsa.</p>
+                        
+                        <div class="form-row">
+                            <div class="form-group flex-grow">
+                                <label for="tickerInput">Código da Ação</label>
+                                <input type="text" id="tickerInput" value="PETR4" placeholder="Ex: PETR4, VALE3, ITUB4">
+                                <div class="ticker-suggestions">
+                                    <small>Sugestões: PETR4, VALE3, ITUB4, BBDC4, ABEV3, B3SA3, WEGE3, MGLU3</small>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="daysInput">Dias para Prever</label>
+                                <select id="daysInput">
+                                    <option value="1">1 dia</option>
+                                    <option value="5" selected>5 dias</option>
+                                    <option value="10">10 dias</option>
+                                    <option value="15">15 dias</option>
+                                    <option value="30">30 dias</option>
+                                </select>
+                            </div>
                         </div>
+                        
+                        <div class="form-actions realtime-actions">
+                            <button class="btn btn-fetch" id="fetchRealDataBtn">
+                                📊 Buscar Dados
+                            </button>
+                            <button class="btn btn-auto-predict" id="autoPredictBtn">
+                                🚀 Buscar e Prever Automaticamente
+                            </button>
+                        </div>
+                        
+                        <div class="fetch-status" id="fetchStatus" style="display: none;"></div>
+                        <div class="realtime-info" id="realTimeInfo" style="display: none;"></div>
                     </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="tickerInput">Ticker (opcional)</label>
-                            <input type="text" id="tickerInput" value="PETR4" placeholder="Ex: PETR4">
-                        </div>
-                        <div class="form-group">
-                            <label for="daysInput">Dias para Prever</label>
-                            <select id="daysInput">
-                                <option value="1">1 dia</option>
-                                <option value="5" selected>5 dias</option>
-                                <option value="10">10 dias</option>
-                                <option value="15">15 dias</option>
-                                <option value="30">30 dias</option>
-                            </select>
-                        </div>
+                    
+                    <div class="section-divider">
+                        <span>OU</span>
                     </div>
+                    
+                    <!-- Manual Data Section -->
+                    <div class="manual-section">
+                        <h3>✏️ Dados Manuais</h3>
+                        <p class="section-hint">Cole os preços históricos de fechamento (mínimo 80 dias).</p>
+                        
+                        <div class="form-group">
+                            <label for="pricesInput">Preços de Fechamento</label>
+                            <textarea id="pricesInput" placeholder="Ex: 35.50&#10;36.20&#10;35.80&#10;37.10&#10;..."></textarea>
+                            <div class="input-hint">
+                                <span id="priceCount">0</span> preços inseridos (mínimo: 80)
+                            </div>
+                        </div>
 
-                    <div class="form-actions">
-                        <button class="btn btn-secondary" id="loadSampleBtn">
-                            📥 Carregar Dados de Exemplo
-                        </button>
-                        <button class="btn btn-primary" id="predictBtn">
-                            🚀 Fazer Previsão
-                        </button>
+                        <div class="form-actions">
+                            <button class="btn btn-secondary" id="loadSampleBtn">
+                                📥 Carregar Dados de Exemplo
+                            </button>
+                            <button class="btn btn-primary" id="predictBtn">
+                                🔮 Fazer Previsão Manual
+                            </button>
+                        </div>
                     </div>
                 </div>
 

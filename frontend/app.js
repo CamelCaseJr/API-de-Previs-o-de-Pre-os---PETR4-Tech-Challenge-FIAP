@@ -1,6 +1,7 @@
 /**
  * Dashboard de Previsão de Preços - PETR4
  * JavaScript para interação com a API FastAPI
+ * Com busca automática de dados em tempo real
  */
 
 // ========================================
@@ -22,12 +23,25 @@ const SAMPLE_PRICES = [
     31.20, 31.50, 31.80, 32.10, 32.40, 32.70, 33.00, 33.30, 33.60, 33.90
 ];
 
+// Tickers populares brasileiros
+const POPULAR_TICKERS = [
+    { code: 'PETR4.SA', name: 'Petrobras PN' },
+    { code: 'VALE3.SA', name: 'Vale ON' },
+    { code: 'ITUB4.SA', name: 'Itaú Unibanco PN' },
+    { code: 'BBDC4.SA', name: 'Bradesco PN' },
+    { code: 'ABEV3.SA', name: 'Ambev ON' },
+    { code: 'B3SA3.SA', name: 'B3 ON' },
+    { code: 'WEGE3.SA', name: 'WEG ON' },
+    { code: 'MGLU3.SA', name: 'Magazine Luiza ON' }
+];
+
 // ========================================
 // Estado da Aplicação
 // ========================================
 let predictionChart = null;
 let customPredictionChart = null;
 let currentPredictionDays = 5;
+let realTimeData = null; // Armazenar dados em tempo real
 let dashboardData = {
     lastPrice: null,
     predictedPrice: null,
@@ -289,11 +303,208 @@ function initEventListeners() {
         });
     }
     
+    // Fetch real data button
+    const fetchRealDataBtn = document.getElementById('fetchRealDataBtn');
+    if (fetchRealDataBtn) {
+        fetchRealDataBtn.addEventListener('click', fetchRealTimeData);
+    }
+    
+    // Auto predict button
+    const autoPredictBtn = document.getElementById('autoPredictBtn');
+    if (autoPredictBtn) {
+        autoPredictBtn.addEventListener('click', handleAutoPrediction);
+    }
+    
     // Predict button
     const predictBtn = document.getElementById('predictBtn');
     if (predictBtn) {
         predictBtn.addEventListener('click', handleCustomPrediction);
     }
+}
+
+// ========================================
+// Real-time Data Functions
+// ========================================
+async function fetchRealTimeData() {
+    const tickerInput = document.getElementById('tickerInput');
+    const ticker = tickerInput?.value || 'PETR4';
+    
+    showLoading(true);
+    updateFetchStatus('loading', `Buscando dados de ${ticker}...`);
+    
+    try {
+        const response = await fetch(`${API_BASE_URL}/stock/prices/${ticker}?days=100`);
+        
+        if (response.ok) {
+            const data = await response.json();
+            realTimeData = data;
+            
+            // Update UI with fetched data
+            displayRealTimeData(data);
+            
+            // Populate prices input
+            const pricesInput = document.getElementById('pricesInput');
+            if (pricesInput) {
+                pricesInput.value = data.historical_prices.join('\n');
+                document.getElementById('priceCount').textContent = data.historical_prices.length;
+            }
+            
+            showToast(`Dados de ${data.company_name} carregados com sucesso!`, 'success');
+            updateFetchStatus('success', `✅ Dados carregados: ${data.company_name}`);
+        } else {
+            const error = await response.json();
+            showToast(error.detail || 'Erro ao buscar dados', 'error');
+            updateFetchStatus('error', `❌ ${error.detail || 'Erro ao buscar dados'}`);
+        }
+    } catch (error) {
+        console.error('Fetch error:', error);
+        showToast('Erro de conexão. Verifique se a API está rodando.', 'error');
+        updateFetchStatus('error', '❌ Erro de conexão com a API');
+    } finally {
+        showLoading(false);
+    }
+}
+
+async function handleAutoPrediction() {
+    const tickerInput = document.getElementById('tickerInput');
+    const daysInput = document.getElementById('daysInput');
+    const ticker = tickerInput?.value || 'PETR4';
+    const days = parseInt(daysInput?.value || '5');
+    
+    showLoading(true);
+    updateFetchStatus('loading', `Buscando dados e fazendo previsão para ${ticker}...`);
+    
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/stock/predict/${ticker}?days_history=100&days_forecast=${days}`
+        );
+        
+        if (response.ok) {
+            const data = await response.json();
+            displayAutoPredictionResults(data);
+            showToast(`Previsão para ${data.company_name} realizada com sucesso!`, 'success');
+            updateFetchStatus('success', `✅ Previsão concluída: ${data.company_name}`);
+        } else {
+            const error = await response.json();
+            showToast(error.detail || 'Erro ao fazer previsão', 'error');
+            updateFetchStatus('error', `❌ ${error.detail || 'Erro ao fazer previsão'}`);
+        }
+    } catch (error) {
+        console.error('Auto prediction error:', error);
+        showToast('Erro de conexão. Verifique se a API está rodando.', 'error');
+        updateFetchStatus('error', '❌ Erro de conexão com a API');
+    } finally {
+        showLoading(false);
+    }
+}
+
+function displayRealTimeData(data) {
+    const realTimeInfo = document.getElementById('realTimeInfo');
+    if (!realTimeInfo) return;
+    
+    realTimeInfo.innerHTML = `
+        <div class="realtime-header">
+            <h4>📊 ${data.company_name} (${data.ticker})</h4>
+            <span class="realtime-source">Fonte: ${data.data_source}</span>
+        </div>
+        <div class="realtime-grid">
+            <div class="realtime-item">
+                <span class="realtime-label">Preço Atual</span>
+                <span class="realtime-value">R$ ${data.current_price.toFixed(2)}</span>
+            </div>
+            <div class="realtime-item">
+                <span class="realtime-label">Período</span>
+                <span class="realtime-value">${data.period_days} dias</span>
+            </div>
+            <div class="realtime-item">
+                <span class="realtime-label">Mínimo</span>
+                <span class="realtime-value">R$ ${Math.min(...data.historical_prices).toFixed(2)}</span>
+            </div>
+            <div class="realtime-item">
+                <span class="realtime-label">Máximo</span>
+                <span class="realtime-value">R$ ${Math.max(...data.historical_prices).toFixed(2)}</span>
+            </div>
+        </div>
+        <div class="realtime-footer">
+            <small>Atualizado: ${new Date(data.last_update).toLocaleString('pt-BR')}</small>
+        </div>
+    `;
+    realTimeInfo.style.display = 'block';
+}
+
+function displayAutoPredictionResults(data) {
+    const resultsDiv = document.getElementById('predictResults');
+    const resultsGrid = document.getElementById('resultsGrid');
+    
+    // Build predictions array for chart
+    const predictions = data.predictions.predicted_prices.map((price, idx) => ({
+        dia: idx + 1,
+        preco_previsto: price,
+        variacao_pct: data.predictions.predicted_returns[idx].toFixed(2) + '%'
+    }));
+    
+    resultsGrid.innerHTML = `
+        <div class="result-header">
+            <h4>📈 ${data.company_name} (${data.ticker})</h4>
+            <span class="result-source">Dados em tempo real • ${data.data_source}</span>
+        </div>
+        <div class="result-item highlight">
+            <div class="result-day">💰 Preço Atual</div>
+            <div class="result-price">R$ ${data.current_price.toFixed(2)}</div>
+            <div class="result-info">Último fechamento real</div>
+        </div>
+        ${predictions.map(p => `
+            <div class="result-item">
+                <div class="result-day">📅 Dia ${p.dia}</div>
+                <div class="result-price">R$ ${p.preco_previsto.toFixed(2)}</div>
+                <div class="result-variation ${parseFloat(p.variacao_pct) >= 0 ? 'positive' : 'negative'}">
+                    ${parseFloat(p.variacao_pct) >= 0 ? '↑' : '↓'} ${p.variacao_pct}
+                </div>
+            </div>
+        `).join('')}
+        <div class="result-item summary" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(16, 185, 129, 0.2));">
+            <div class="result-day">🎯 Preço Final Previsto</div>
+            <div class="result-price">R$ ${data.predictions.final_predicted_price.toFixed(2)}</div>
+            <div class="result-variation ${data.predictions.total_return_percent >= 0 ? 'positive' : 'negative'}">
+                ${data.predictions.total_return_percent >= 0 ? '↑' : '↓'} ${data.predictions.total_return_percent.toFixed(2)}%
+            </div>
+        </div>
+        <div class="result-indicators">
+            <div class="indicator-item">
+                <span class="indicator-label">RSI</span>
+                <span class="indicator-value">${data.indicators.last_rsi}</span>
+            </div>
+            <div class="indicator-item">
+                <span class="indicator-label">MACD Hist</span>
+                <span class="indicator-value">${data.indicators.last_macd_hist}</span>
+            </div>
+            <div class="indicator-item">
+                <span class="indicator-label">Tendência</span>
+                <span class="indicator-value trend-${data.indicators.trend}">
+                    ${data.indicators.trend === 'alta' ? '📈 Alta' : '📉 Baixa'}
+                </span>
+            </div>
+            <div class="indicator-item">
+                <span class="indicator-label">⏱️ Tempo</span>
+                <span class="indicator-value">${data.model_info.prediction_time_ms.toFixed(0)}ms</span>
+            </div>
+        </div>
+    `;
+    
+    resultsDiv.style.display = 'block';
+    createCustomChart(predictions, data.current_price);
+    
+    // Scroll to results
+    resultsDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function updateFetchStatus(status, message) {
+    const statusEl = document.getElementById('fetchStatus');
+    if (!statusEl) return;
+    
+    statusEl.className = `fetch-status ${status}`;
+    statusEl.textContent = message;
+    statusEl.style.display = 'block';
 }
 
 // ========================================

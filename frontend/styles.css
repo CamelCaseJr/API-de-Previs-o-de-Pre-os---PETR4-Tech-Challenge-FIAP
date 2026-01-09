@@ -918,6 +918,261 @@ body {
 }
 
 /* ========================================
+   Real-time Data Section
+======================================== */
+.realtime-section,
+.manual-section {
+    margin-bottom: 1.5rem;
+}
+
+.realtime-section h3,
+.manual-section h3 {
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+    color: var(--text-primary);
+}
+
+.section-hint {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+}
+
+.section-divider {
+    display: flex;
+    align-items: center;
+    margin: 2rem 0;
+    color: var(--text-muted);
+}
+
+.section-divider::before,
+.section-divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border-color);
+}
+
+.section-divider span {
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.ticker-suggestions {
+    margin-top: 0.5rem;
+}
+
+.ticker-suggestions small {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+}
+
+.flex-grow {
+    flex: 1;
+}
+
+.realtime-actions {
+    justify-content: flex-start;
+}
+
+.btn-fetch {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    color: white;
+}
+
+.btn-fetch:hover {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+}
+
+.btn-auto-predict {
+    background: linear-gradient(135deg, var(--secondary), var(--secondary-dark));
+    color: white;
+}
+
+.btn-auto-predict:hover {
+    background: linear-gradient(135deg, var(--secondary-dark), #047857);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+}
+
+.fetch-status {
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    margin-top: 1rem;
+    font-size: 0.875rem;
+}
+
+.fetch-status.loading {
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    color: var(--info);
+}
+
+.fetch-status.success {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--secondary);
+}
+
+.fetch-status.error {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    color: var(--danger);
+}
+
+.realtime-info {
+    background: var(--bg-dark);
+    border-radius: 0.75rem;
+    padding: 1rem;
+    margin-top: 1rem;
+    border: 1px solid var(--border-color);
+}
+
+.realtime-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.realtime-header h4 {
+    font-size: 1rem;
+    color: var(--text-primary);
+}
+
+.realtime-source {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+}
+
+.realtime-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+}
+
+.realtime-item {
+    text-align: center;
+}
+
+.realtime-label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+}
+
+.realtime-value {
+    display: block;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.realtime-footer {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
+    text-align: right;
+}
+
+.realtime-footer small {
+    color: var(--text-muted);
+}
+
+/* Auto Prediction Results Enhanced */
+.result-header {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding-bottom: 1rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.result-header h4 {
+    font-size: 1.25rem;
+    margin-bottom: 0.25rem;
+}
+
+.result-source {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.result-item.highlight {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(99, 102, 241, 0.1));
+    border: 1px solid rgba(99, 102, 241, 0.3);
+}
+
+.result-item.summary {
+    grid-column: 1 / -1;
+}
+
+.result-info {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+}
+
+.result-indicators {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.result-indicators .indicator-item {
+    background: var(--bg-dark);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    text-align: center;
+    display: block;
+}
+
+.result-indicators .indicator-label {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.result-indicators .indicator-value {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--primary-light);
+}
+
+.trend-alta {
+    color: var(--secondary) !important;
+}
+
+.trend-baixa {
+    color: var(--danger) !important;
+}
+
+@media (max-width: 768px) {
+    .realtime-grid,
+    .result-indicators {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .realtime-actions {
+        flex-direction: column;
+    }
+}
+
+/* ========================================
    Responsive Design
 ======================================== */
 @media (max-width: 1024px) {
