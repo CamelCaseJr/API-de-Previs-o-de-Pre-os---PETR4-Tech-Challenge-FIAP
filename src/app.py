@@ -721,8 +721,8 @@ def predict_from_ticker(
                 new_features_norm = scaler_features.transform(new_features)
                 current_input = np.concatenate([current_input[:, 1:, :], new_features_norm.reshape(1, 1, 3)], axis=1)
         
-        prediction_time = (time.time() - prediction_start) * 1000
-        metrics.add_prediction_time(prediction_time)
+        prediction_time = (time.time() - prediction_start)
+        metrics.record_prediction(prediction_time)
         
         # Preparar resposta
         return {
@@ -751,7 +751,7 @@ def predict_from_ticker(
                 "trend": "alta" if predictions[-1] > 0 else "baixa"
             },
             "model_info": {
-                "prediction_time_ms": round(prediction_time, 2),
+                "prediction_time_ms": round(prediction_time * 1000, 2),
                 "model_type": "LSTM Bidirectional",
                 "features_used": ["Return", "RSI_14", "MACD_Hist"]
             }
@@ -760,7 +760,7 @@ def predict_from_ticker(
     except HTTPException:
         raise
     except Exception as e:
-        metrics.add_error()
+        # Registrar erro via record_request que já trata erros
         raise HTTPException(
             status_code=500,
             detail=f"Erro ao processar previsão: {str(e)}"
